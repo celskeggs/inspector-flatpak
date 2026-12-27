@@ -19,14 +19,23 @@ class FlatpakRuntime:
     name: str
     runtime: str
     sdk: str
+    version: str
 
 
 # From https://github.com/flatpak/flatpak-docs/blob/5a6b0c1df0921e503b75b2f6e4bdf335404c0989/docs/available-runtimes.rst
 WELL_KNOWN_RUNTIMES = [
-    FlatpakRuntime("Freedesktop", "org.freedesktop.Platform", "org.freedesktop.Sdk"),
-    FlatpakRuntime("GNOME", "org.gnome.Platform", "org.gnome.Sdk"),
-    FlatpakRuntime("KDE", "org.kde.Platform", "org.kde.Sdk"),
-    FlatpakRuntime("elementary", "io.elementary.Platform", "io.elementary.Sdk"),
+    # Version from https://freedesktop-sdk.gitlab.io/documentation/wiki/Releases.html - FIXME: Needs to be auto-updated!
+    FlatpakRuntime(
+        "Freedesktop", "org.freedesktop.Platform", "org.freedesktop.Sdk", "26.08"
+    ),
+    # Version from https://release.gnome.org/calendar/ - FIXME: Needs to be auto-updated!
+    FlatpakRuntime("GNOME", "org.gnome.Platform", "org.gnome.Sdk", "51.2"),
+    # Version from https://invent.kde.org/packaging/flatpak-kde-runtime/ default branch name - FIXME: Needs to be auto-updated!
+    FlatpakRuntime("KDE", "org.kde.Platform", "org.kde.Sdk", "6.11"),
+    # Version from https://github.com/elementary/flatpak-platform/releases - FIXME: Needs to be auto-updated!
+    FlatpakRuntime(
+        "elementary", "io.elementary.Platform", "io.elementary.Sdk", "9.1.0"
+    ),
 ]
 
 
@@ -59,6 +68,20 @@ class ManifestDecomposer:
         return [key for key in self.manifest.keys() if key not in self.observed]
 
 
+@dataclasses.dataclass
+class Remark:
+    message: str
+    action_needed: bool
+
+    @staticmethod
+    def todo(message) -> Remark:
+        return Remark(str(message), True)
+
+    @staticmethod
+    def note(message) -> Remark:
+        return Remark(str(message), False)
+
+
 class Flatpak:
     def __init__(self, folder: pathlib.Path):
         self.folder = folder.resolve()
@@ -80,35 +103,49 @@ class Flatpak:
             folder_decomposer = FolderDecomposer(self.folder)
             manifest_path = folder_decomposer.observe(self.app_id + ".yml")
             if not manifest_path:
-                yield "Cannot find manifest {manifest_path!r}"
+                yield Remark.todo("Cannot find manifest {manifest_path!r}")
                 return
             manifest_data = yaml.safe_load(manifest_path.read_text())
             if type(manifest_data) != dict:
-                yield "manifest is not a YAML object"
+                yield Remark.todo("manifest is not a YAML object")
                 return
             for err in Flatpak.schema().iter_errors(manifest_data):
-                yield str(err)
+                yield Remark.todo(err)
             manifest_decomposer = ManifestDecomposer(manifest_data)
             manifest_app_id = manifest_decomposer.observe("app-id")
             if manifest_app_id == self.app_id:
-                yield f"Application ID: {self.app_id!r}"
+                yield Remark.note(f"Application ID: {self.app_id!r}")
             else:
-                yield f"Mismatched app-id: {manifest_app_id!r} versus {self.app_id!r}"
+                yield Remark.todo(
+                    f"Mismatched app-id: {manifest_app_id!r} versus {self.app_id!r}"
+                )
 
             sdk, runtime = manifest_decomposer.observe(
                 "sdk"
             ), manifest_decomposer.observe("runtime")
             for well_known in WELL_KNOWN_RUNTIMES:
                 if well_known.sdk == sdk and well_known.runtime == runtime:
-                    yield f"Uses well-known {well_known.name} runtime"
+                    runtime_version = manifest_decomposer.observe("runtime-version")
+                    if well_known.version == runtime_version:
+                        yield Remark.note(
+                            f"Uses well-known up-to-date {well_known.name} runtime version {runtime_version}"
+                        )
+                    else:
+                        yield Remark.todo(
+                            f"Uses well-known but outdated {well_known.name} runtime version {runtime_version}"
+                        )
                     break
             else:
-                yield f"Runtime {runtime!r} and SDK {sdk!r} are NOT well-known"
+                yield Remark.todo(
+                    f"Runtime {runtime!r} and SDK {sdk!r} are NOT well-known"
+                )
 
             for key in manifest_decomposer.unobserved():
-                yield f"Unhandled key: {key!r}"
+                yield Remark.todo(
+                    f"Unhandled key: {key!r} with value starting {repr(manifest_decomposer.manifest[key])[:100]}"
+                )
             for file in folder_decomposer.unobserved():
-                yield f"Unhandled file: {file.name!r}"
+                yield Remark.todo(f"Unhandled file: {file.name!r}")
         except BaseException as e:
             yield str(e)
 
@@ -116,8 +153,13 @@ class Flatpak:
 @app.command()
 def main(target_dir: typing.Annotated[str, typer.Argument()] = None):
     flatpak = Flatpak(pathlib.Path(target_dir if target_dir else "."))
-    notes = flatpak.analyze()
-    for x in notes:
-        print("->", x)
+    notes = list(flatpak.analyze())
+    for remark in notes:
+        if not remark.action_needed:
+            print("-", remark.message)
+    print()
+    for remark in notes:
+        if remark.action_needed:
+            print("- [ ]", remark.message)
     if not notes:
         raise NotImplementedError

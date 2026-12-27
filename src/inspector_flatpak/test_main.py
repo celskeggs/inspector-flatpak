@@ -33,9 +33,9 @@ def analyzer(tmp_path, monkeypatch):
             (app_dir / filename).write_text(contents)
         result = runner.invoke(app, [str(app_dir)] if invokepath else [])
         assert result.exit_code == 0
-        segments = ("\n" + result.output.strip()).split("\n-> ")
+        segments = ("\n" + result.output.strip()).split("\n- ")
         assert len(segments) > 0 and not segments[0]
-        return segments[1:]
+        return [segment.strip() for segment in segments[1:]]
 
     return analyze
 
@@ -58,42 +58,6 @@ def analyzer(tmp_path, monkeypatch):
             {"confused123": "my confusing file"},
             ["Unhandled file: 'confused123'"],
         ),
-    ],
-)
-@pytest.mark.parametrize("invokepath", [False, True])
-def test_fail_validate(analyzer, manifest, files, errors, invokepath):
-    output = analyzer("org.example.test_program", manifest, files, invokepath)
-    assert type(errors) == list
-    assert any(all(error in line for error in errors) for line in output), output
-
-
-@pytest.mark.parametrize(
-    "manifest,files,messages",
-    [
-        (
-            {
-                "app-id": "net.cozic.joplin_desktop",
-                "runtime": "org.freedesktop.Platform",
-                "sdk": "org.freedesktop.Sdk",
-            },
-            {},
-            [
-                "Application ID: 'net.cozic.joplin_desktop'",
-                "Uses well-known Freedesktop runtime",
-            ],
-        ),
-        (
-            {
-                "app-id": "com.celskeggs.hello_world",
-                "runtime": "org.kde.Platform",
-                "sdk": "org.kde.Sdk",
-            },
-            {},
-            [
-                "Application ID: 'com.celskeggs.hello_world'",
-                "Uses well-known KDE runtime",
-            ],
-        ),
         (
             {
                 "app-id": "org.evil.spyware",
@@ -102,7 +66,6 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
             },
             {},
             [
-                "Application ID: 'org.evil.spyware'",
                 "Runtime 'org.kde.Platform' and SDK 'org.kde.SdkEvil' are NOT well-known",
             ],
         ),
@@ -114,8 +77,62 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
             },
             {},
             [
-                "Application ID: 'org.evil.spyware'",
                 "Runtime 'org.kde.PlatformEvil' and SDK 'org.kde.Sdk' are NOT well-known",
+            ],
+        ),
+        (
+            {
+                "app-id": "net.cozic.joplin_desktop",
+                "runtime": "org.freedesktop.Platform",
+                "sdk": "org.freedesktop.Sdk",
+                "runtime-version": "25.08",
+            },
+            {},
+            [
+                "outdated Freedesktop runtime version 25.08",
+            ],
+        ),
+    ],
+)
+@pytest.mark.parametrize("invokepath", [False, True])
+def test_fail_validate(analyzer, manifest, files, errors, invokepath):
+    if type(manifest) == dict:
+        manifest = yaml.safe_dump(manifest)
+    output = analyzer("org.example.test_program", manifest, files, invokepath)
+    assert type(errors) == list
+    assert any(
+        line.startswith("[ ] ") and all(error in line for error in errors)
+        for line in output
+    ), output
+
+
+@pytest.mark.parametrize(
+    "manifest,files,messages",
+    [
+        (
+            {
+                "app-id": "net.cozic.joplin_desktop",
+                "runtime": "org.freedesktop.Platform",
+                "sdk": "org.freedesktop.Sdk",
+                "runtime-version": "26.08",
+            },
+            {},
+            [
+                "Application ID: 'net.cozic.joplin_desktop'",
+                "Uses well-known up-to-date Freedesktop runtime version 26.08",
+            ],
+        ),
+        (
+            {
+                "app-id": "com.celskeggs.hello_world",
+                "runtime": "org.kde.Platform",
+                "sdk": "org.kde.Sdk",
+                "runtime-version": "6.11",
+            },
+            {},
+            [
+                "Application ID: 'com.celskeggs.hello_world'",
+                "Uses well-known up-to-date KDE runtime version 6.11",
             ],
         ),
         (
@@ -123,11 +140,12 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
                 "app-id": "org.example.test_program",
                 "runtime": "org.gnome.Platform",
                 "sdk": "org.gnome.Sdk",
+                "runtime-version": "51.2",
             },
             {},
             [
                 "Application ID: 'org.example.test_program'",
-                "Uses well-known GNOME runtime",
+                "Uses well-known up-to-date GNOME runtime version 51.2",
             ],
         ),
         (
@@ -135,11 +153,12 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
                 "app-id": "org.example.test_program",
                 "runtime": "io.elementary.Platform",
                 "sdk": "io.elementary.Sdk",
+                "runtime-version": "9.1.0",
             },
             {},
             [
                 "Application ID: 'org.example.test_program'",
-                "Uses well-known elementary runtime",
+                "Uses well-known up-to-date elementary runtime version 9.1.0",
             ],
         ),
     ],
