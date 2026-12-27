@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling >= 1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inspector-flatpak"
+version = "0.0.1"
+authors = [
+  { name="Cel Skeggs", email="git@celskeggs.com" },
+]
+description = "Flatpak inspector"
+readme = "README.md"
+requires-python = ">=3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+  "typer",
+  "pyyaml",
+  "jsonschema",
+]
+license = "MIT"
+license-files = ["LICEN[CS]E*"]
+
+[project.urls]
+Homepage = "https://github.com/celskeggs/inspector-flatpak"
+Issues = "https://github.com/celskeggs/inspector-flatpak/issues"
+
+[project.scripts]
+inspector-flatpak = "inspector_flatpak:app"
