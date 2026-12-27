@@ -82,6 +82,16 @@ def analyzer(tmp_path, monkeypatch):
         ),
         (
             {
+                "app-id": "org.evil.spyware",
+                "base": "org.electronjs.Electron2.BaseAppEvil",
+            },
+            {},
+            [
+                "BaseApp 'org.electronjs.Electron2.BaseAppEvil' is NOT well-known",
+            ],
+        ),
+        (
+            {
                 "app-id": "net.cozic.joplin_desktop",
                 "runtime": "org.freedesktop.Platform",
                 "sdk": "org.freedesktop.Sdk",
@@ -90,6 +100,38 @@ def analyzer(tmp_path, monkeypatch):
             {},
             [
                 "outdated Freedesktop runtime version 25.08",
+            ],
+        ),
+        (
+            {
+                "app-id": "net.cozic.joplin_desktop",
+                "runtime": "org.freedesktop.Platform",
+                "sdk": "org.freedesktop.Sdk",
+            },
+            {},
+            [
+                "outdated Freedesktop runtime version",
+            ],
+        ),
+        (
+            {
+                "app-id": "net.cozic.joplin_desktop",
+                "base": "org.electronjs.Electron2.BaseApp",
+            },
+            {},
+            [
+                "outdated Electron BaseApp version",
+            ],
+        ),
+        (
+            {
+                "app-id": "net.cozic.joplin_desktop",
+                "base": "org.electronjs.Electron2.BaseApp",
+                "base-version": "25.08",
+            },
+            {},
+            [
+                "outdated Electron BaseApp version 25.08",
             ],
         ),
     ],
@@ -115,11 +157,14 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
                 "runtime": "org.freedesktop.Platform",
                 "sdk": "org.freedesktop.Sdk",
                 "runtime-version": "26.08",
+                "base": "org.electronjs.Electron2.BaseApp",
+                "base-version": "26.08",
             },
             {},
             [
                 "Application ID: 'net.cozic.joplin_desktop'",
                 "Uses well-known up-to-date Freedesktop runtime version 26.08",
+                "Uses well-known up-to-date Electron BaseApp version 26.08",
             ],
         ),
         (
@@ -133,6 +178,7 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
             [
                 "Application ID: 'com.celskeggs.hello_world'",
                 "Uses well-known up-to-date KDE runtime version 6.11",
+                "No BaseApp selected; using runtime only.",
             ],
         ),
         (
@@ -146,6 +192,7 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
             [
                 "Application ID: 'org.example.test_program'",
                 "Uses well-known up-to-date GNOME runtime version 51.2",
+                "No BaseApp selected; using runtime only.",
             ],
         ),
         (
@@ -159,6 +206,7 @@ def test_fail_validate(analyzer, manifest, files, errors, invokepath):
             [
                 "Application ID: 'org.example.test_program'",
                 "Uses well-known up-to-date elementary runtime version 9.1.0",
+                "No BaseApp selected; using runtime only.",
             ],
         ),
     ],

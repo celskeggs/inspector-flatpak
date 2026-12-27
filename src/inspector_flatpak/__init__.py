@@ -39,6 +39,20 @@ WELL_KNOWN_RUNTIMES = [
 ]
 
 
+@dataclasses.dataclass
+class FlatpakBaseApp:
+    name: str
+    package: str
+    version: str
+
+
+WELL_KNOWN_BASEAPPS = [
+    # From https://docs.flatpak.org/en/latest/electron.html
+    # Version based on default branch -- FIXME: Auto-update!
+    FlatpakBaseApp("Electron", "org.electronjs.Electron2.BaseApp", "26.08"),
+]
+
+
 class FolderDecomposer:
     def __init__(self, folder: pathlib.Path):
         self.folder = folder
@@ -139,6 +153,25 @@ class Flatpak:
                 yield Remark.todo(
                     f"Runtime {runtime!r} and SDK {sdk!r} are NOT well-known"
                 )
+
+            baseapp = manifest_decomposer.observe("base")
+            if baseapp is None:
+                yield Remark.note("No BaseApp selected; using runtime only.")
+            else:
+                for well_known in WELL_KNOWN_BASEAPPS:
+                    if well_known.package == baseapp:
+                        baseapp_version = manifest_decomposer.observe("base-version")
+                        if baseapp_version == well_known.version:
+                            yield Remark.note(
+                                f"Uses well-known up-to-date {well_known.name} BaseApp version {baseapp_version}"
+                            )
+                        else:
+                            yield Remark.todo(
+                                f"Uses well-known but outdated {well_known.name} BaseApp version {baseapp_version}"
+                            )
+                        break
+                else:
+                    yield Remark.todo(f"BaseApp {baseapp!r} is NOT well-known")
 
             for key in manifest_decomposer.unobserved():
                 yield Remark.todo(
